@@ -1,0 +1,509 @@
+import React, { useState } from 'react';
+
+const TaxZakatCalculator = () => {
+  const [clientInfo, setClientInfo] = useState({
+    name: '',
+    email: '',
+    phone: ''
+  });
+
+  const [income, setIncome] = useState({
+    employment: 0,
+    business: 0,
+    rental: 0,
+    others: 0
+  });
+
+  const [reliefs, setReliefs] = useState({
+    self: 9000,
+    spouse: 0,
+    child: 0,
+    childEducation: 0,
+    childDisabled: 0,
+    epf: 0,
+    lifeInsurance: 0,
+    privatePension: 0,
+    education: 0,
+    medical: 0,
+    parentsMedical: 0,
+    parentsCare: 0,
+    disabledSelf: 0,
+    disabledSpouse: 0,
+    disabledEquipment: 0,
+    lifestyle: 0,
+    sports: 0,
+    childcare: 0,
+    netSaving: 0,
+    eis: 0,
+    domesticTravel: 0,
+    alimony: 0,
+    breastfeedingEquip: 0,
+    vaccineCost: 0
+  });
+
+  const [pcb, setPcb] = useState(0);
+  const [zakat, setZakat] = useState(0);
+  const [returnRate, setReturnRate] = useState(25);
+
+  const calculateTax = (chargeableIncome) => {
+    const brackets = [
+      { limit: 5000, rate: 0 },
+      { limit: 20000, rate: 1 },
+      { limit: 35000, rate: 3 },
+      { limit: 50000, rate: 8 },
+      { limit: 70000, rate: 14 },
+      { limit: 100000, rate: 21 },
+      { limit: 400000, rate: 24 },
+      { limit: 600000, rate: 25 },
+      { limit: 2000000, rate: 26 },
+      { limit: Infinity, rate: 30 }
+    ];
+
+    let tax = 0;
+    let prevLimit = 0;
+    let remaining = chargeableIncome;
+
+    for (const bracket of brackets) {
+      if (remaining <= 0) break;
+      const taxable = Math.min(remaining, bracket.limit - prevLimit);
+      tax += (taxable * bracket.rate) / 100;
+      remaining -= taxable;
+      prevLimit = bracket.limit;
+    }
+
+    return tax;
+  };
+
+  const totalIncome = Object.values(income).reduce((a, b) => a + b, 0);
+  const totalReliefs = Object.values(reliefs).reduce((a, b) => a + b, 0);
+  const chargeableIncome = Math.max(0, totalIncome - totalReliefs);
+  
+  const taxNoZakat = calculateTax(chargeableIncome);
+  const paymentNoZakat = Math.max(0, taxNoZakat - pcb);
+
+  const taxWithZakat = calculateTax(chargeableIncome);
+  const afterZakatRebate = Math.max(0, taxWithZakat - zakat);
+  const afterPCB = Math.max(0, afterZakatRebate - pcb);
+  const zakatReturn = (zakat * returnRate) / 100;
+  const netZakat = zakat - zakatReturn;
+  const paymentWithZakat = afterPCB + netZakat;
+
+  const savings = paymentNoZakat - paymentWithZakat;
+  const savingsPercent = paymentNoZakat > 0 ? (savings / paymentNoZakat) * 100 : 0;
+
+  const formatMYR = (num) => `RM ${num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+
+  const reliefItems = [
+    { 
+      key: 'self', 
+      label: 'Individual Relief', 
+      max: 9000,
+      desc: 'Basic relief for all Malaysian resident individuals'
+    },
+    { 
+      key: 'spouse', 
+      label: 'Spouse Relief', 
+      max: 4000,
+      desc: 'For spouse with no income or joint assessment'
+    },
+    { 
+      key: 'child', 
+      label: 'Child Relief', 
+      max: null,
+      desc: 'RM2,000 per child under 18 years old'
+    },
+    { 
+      key: 'childEducation', 
+      label: 'Child Education (18+)', 
+      max: null,
+      desc: 'RM8,000 per child 18+ in full-time education (Diploma/Degree)'
+    },
+    { 
+      key: 'childDisabled', 
+      label: 'Disabled Child', 
+      max: null,
+      desc: 'RM6,000 per disabled child (unmarried, any age)'
+    },
+    { 
+      key: 'epf', 
+      label: 'EPF / KWSP', 
+      max: 4000,
+      desc: 'Employee\'s mandatory EPF contribution'
+    },
+    { 
+      key: 'lifeInsurance', 
+      label: 'Life Insurance & EPF', 
+      max: 3000,
+      desc: 'Life insurance premiums + additional voluntary EPF'
+    },
+    { 
+      key: 'privatePension', 
+      label: 'Private Retirement Scheme', 
+      max: 3000,
+      desc: 'Contributions to approved PRS schemes'
+    },
+    { 
+      key: 'education', 
+      label: 'Education (Self)', 
+      max: 7000,
+      desc: 'Course fees for degree, masters, doctorate, professional qualifications'
+    },
+    { 
+      key: 'medical', 
+      label: 'Medical Expenses', 
+      max: 8000,
+      desc: 'Medical treatment, special needs, fertility treatment for self/spouse/child'
+    },
+    { 
+      key: 'parentsMedical', 
+      label: 'Parents Medical', 
+      max: 8000,
+      desc: 'Medical expenses for parents (receipts required)'
+    },
+    { 
+      key: 'parentsCare', 
+      label: 'Parents Care', 
+      max: 1500,
+      desc: 'Medical treatment for parents (certified serious diseases)'
+    },
+    { 
+      key: 'disabledSelf', 
+      label: 'Disabled (Self)', 
+      max: 6000,
+      desc: 'Additional relief if taxpayer is disabled (OKU card holder)'
+    },
+    { 
+      key: 'disabledSpouse', 
+      label: 'Disabled (Spouse)', 
+      max: 5000,
+      desc: 'Additional relief if spouse is disabled'
+    },
+    { 
+      key: 'disabledEquipment', 
+      label: 'Disabled Equipment', 
+      max: 6000,
+      desc: 'Basic supporting equipment for disabled (self/spouse/child/parent)'
+    },
+    { 
+      key: 'lifestyle', 
+      label: 'Lifestyle', 
+      max: 2500,
+      desc: 'Purchase of books, PC/smartphone/tablet, gym membership, internet subscription'
+    },
+    { 
+      key: 'sports', 
+      label: 'Sports Equipment', 
+      max: 500,
+      desc: 'Purchase of sports equipment for sports activities'
+    },
+    { 
+      key: 'childcare', 
+      label: 'Childcare Fees', 
+      max: 3000,
+      desc: 'Fees to registered childcare centre/kindergarten (child 6 years & below)'
+    },
+    { 
+      key: 'netSaving', 
+      label: 'Net Deposit (SSPN)', 
+      max: 8000,
+      desc: 'Net deposit into National Education Savings Scheme (SSPN)'
+    },
+    { 
+      key: 'eis', 
+      label: 'EIS Contribution', 
+      max: 250,
+      desc: 'Employment Insurance System (SOCSO EIS) contribution'
+    },
+    { 
+      key: 'domesticTravel', 
+      label: 'Domestic Tourism', 
+      max: 1000,
+      desc: 'Domestic tourism expenditure on accommodation (registered premises)'
+    },
+    { 
+      key: 'alimony', 
+      label: 'Alimony Payment', 
+      max: 4000,
+      desc: 'Alimony payments to former wife (under court order/written agreement)'
+    },
+    { 
+      key: 'breastfeedingEquip', 
+      label: 'Breastfeeding Equipment', 
+      max: 1000,
+      desc: 'Purchase of breastfeeding equipment (within 2 years from child\'s birth)'
+    },
+    { 
+      key: 'vaccineCost', 
+      label: 'Vaccination Cost', 
+      max: 1000,
+      desc: 'Vaccination expenses for self, spouse or child'
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-8">
+      <div className="max-w-[1600px] mx-auto">
+        
+        {/* Header */}
+        <div className="bg-white border-b-4 border-indigo-600 rounded-t-xl shadow-sm p-8 mb-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-gray-900 mb-2">Tax & Zakat Calculator</h1>
+              <p className="text-gray-600 text-lg">Malaysia Income Tax Computation 2024</p>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Chargeable Income</div>
+              <div className="text-4xl font-bold text-indigo-600">{formatMYR(chargeableIncome)}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="grid grid-cols-12 gap-0">
+          
+          {/* LEFT PANEL - Income & Reliefs */}
+          <div className="col-span-7 bg-white border-r border-gray-200 p-8 shadow-sm overflow-y-auto" style={{maxHeight: 'calc(100vh - 200px)'}}>
+            
+            {/* Income Section */}
+            <div className="mb-8">
+              <h2 className="text-xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-gray-200">ANNUAL INCOME</h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">Employment Income</label>
+                  <input
+                    type="number"
+                    value={income.employment}
+                    onChange={(e) => setIncome({...income, employment: parseFloat(e.target.value) || 0})}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">Business Income</label>
+                  <input
+                    type="number"
+                    value={income.business}
+                    onChange={(e) => setIncome({...income, business: parseFloat(e.target.value) || 0})}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">Rental Income</label>
+                  <input
+                    type="number"
+                    value={income.rental}
+                    onChange={(e) => setIncome({...income, rental: parseFloat(e.target.value) || 0})}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">Other Income</label>
+                  <input
+                    type="number"
+                    value={income.others}
+                    onChange={(e) => setIncome({...income, others: parseFloat(e.target.value) || 0})}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-gray-300 flex justify-between items-center bg-gray-50 px-4 py-3 rounded-lg">
+                <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">Total Annual Income</span>
+                <span className="text-2xl font-bold text-gray-900">{formatMYR(totalIncome)}</span>
+              </div>
+            </div>
+
+            {/* Tax Reliefs Section */}
+            <div>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-gray-200">TAX RELIEFS & DEDUCTIONS</h2>
+              <div className="space-y-3">
+                {reliefItems.map(item => (
+                  <div key={item.key} className="bg-white border border-gray-200 rounded-lg p-3 hover:border-indigo-300 hover:shadow-sm transition-all">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1">
+                        <label className="block text-sm font-bold text-gray-800 mb-1">
+                          {item.label}
+                          {item.max && <span className="ml-2 text-xs font-semibold text-white bg-indigo-600 px-2 py-0.5 rounded">Max: {formatMYR(item.max)}</span>}
+                        </label>
+                        <p className="text-xs text-gray-600 leading-relaxed">{item.desc}</p>
+                      </div>
+                      <input
+                        type="number"
+                        value={reliefs[item.key]}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value) || 0;
+                          setReliefs({...reliefs, [item.key]: item.max ? Math.min(val, item.max) : val});
+                        }}
+                        className="ml-3 w-32 px-3 py-2 text-right text-sm font-semibold bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                        placeholder="0.00"
+                        max={item.max}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 pt-4 border-t-2 border-gray-300 flex justify-between items-center bg-indigo-50 px-4 py-3 rounded-lg">
+                <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">Total Tax Reliefs</span>
+                <span className="text-2xl font-bold text-indigo-600">{formatMYR(totalReliefs)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT PANEL - Calculation & Results */}
+          <div className="col-span-5 bg-gradient-to-br from-gray-50 to-gray-100 p-8 shadow-sm rounded-r-xl">
+            
+            {/* Zakat & PCB Inputs */}
+            <div className="bg-white rounded-xl p-6 shadow-sm mb-6 border border-gray-200">
+              <h2 className="text-lg font-bold text-gray-900 mb-4 uppercase tracking-wide">Payment Details</h2>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">PCB Paid (MTD)</label>
+                  <input
+                    type="number"
+                    value={pcb}
+                    onChange={(e) => setPcb(parseFloat(e.target.value) || 0)}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">Zakat Amount</label>
+                  <input
+                    type="number"
+                    value={zakat}
+                    onChange={(e) => setZakat(parseFloat(e.target.value) || 0)}
+                    className="w-full px-4 py-3 bg-gray-50 border border-emerald-300 rounded-lg focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 focus:outline-none transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-xs font-bold text-gray-600 uppercase tracking-wide">Zakat Return Rate</label>
+                    <span className="text-lg font-bold text-emerald-600">{returnRate}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    value={returnRate}
+                    onChange={(e) => setReturnRate(parseFloat(e.target.value))}
+                    min="20"
+                    max="35"
+                    step="0.5"
+                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                  />
+                  <div className="flex justify-between text-xs text-gray-500 mt-1">
+                    <span>20%</span>
+                    <span>27.5%</span>
+                    <span>35%</span>
+                  </div>
+                  <div className="mt-2 text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded">
+                    Return: {formatMYR(zakatReturn)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Comparison Results */}
+            <div className="space-y-4">
+              
+              {/* Without Zakat */}
+              <div className="bg-white rounded-xl p-5 shadow-sm border-l-4 border-red-500">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Without Zakat</h3>
+                  <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold">OPTION A</span>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between text-gray-600">
+                    <span>Tax Payable</span>
+                    <span className="font-semibold">{formatMYR(taxNoZakat)}</span>
+                  </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Less: PCB Paid</span>
+                    <span className="font-semibold text-emerald-600">-{formatMYR(pcb)}</span>
+                  </div>
+                  <div className="pt-2 border-t-2 border-gray-200">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-gray-900">TOTAL PAYMENT</span>
+                      <span className="text-2xl font-bold text-red-600">{formatMYR(paymentNoZakat)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* With Zakat */}
+              <div className="bg-white rounded-xl p-5 shadow-sm border-l-4 border-emerald-500">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide">With Zakat</h3>
+                  <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded font-semibold">OPTION B</span>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between text-gray-600">
+                    <span>Tax Payable</span>
+                    <span className="font-semibold">{formatMYR(taxWithZakat)}</span>
+                  </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Less: Zakat Rebate</span>
+                    <span className="font-semibold text-emerald-600">-{formatMYR(zakat)}</span>
+                  </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Less: PCB Paid</span>
+                    <span className="font-semibold text-emerald-600">-{formatMYR(pcb)}</span>
+                  </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Plus: Net Zakat</span>
+                    <span className="font-semibold text-red-600">+{formatMYR(netZakat)}</span>
+                  </div>
+                  <div className="pt-2 border-t-2 border-gray-200">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-gray-900">TOTAL PAYMENT</span>
+                      <span className="text-2xl font-bold text-emerald-600">{formatMYR(paymentWithZakat)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Savings */}
+              <div className={`rounded-xl p-6 text-center shadow-lg ${
+                savings > 0 
+                  ? 'bg-gradient-to-br from-emerald-500 to-emerald-600' 
+                  : 'bg-gradient-to-br from-gray-400 to-gray-500'
+              }`}>
+                {savings > 0 ? (
+                  <>
+                    <div className="text-sm font-bold text-emerald-100 uppercase tracking-wide mb-2">NET SAVINGS</div>
+                    <div className="text-5xl font-bold text-white mb-2">{formatMYR(savings)}</div>
+                    <div className="text-xl text-emerald-100 font-semibold">
+                      {savingsPercent.toFixed(1)}% reduction in payment
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-sm font-bold text-white uppercase tracking-wide mb-2">NO SAVINGS</div>
+                    <div className="text-lg text-white">Adjust zakat amount to optimize</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Info Box */}
+            <div className="mt-6 bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+              <div className="text-xs text-indigo-900 space-y-1">
+                <div className="font-bold text-sm mb-2">NOTES:</div>
+                <div>• Zakat provides 1:1 tax rebate</div>
+                <div>• Return rate varies by institution (20-35%)</div>
+                <div>• Net Zakat = Paid - Return received</div>
+                <div>• All figures in MYR</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default TaxZakatCalculator;
